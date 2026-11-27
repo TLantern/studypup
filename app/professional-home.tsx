@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -291,7 +291,8 @@ export default function ProfessionalHomeScreen() {
   }, []);
 
   // Pick up a transcript saved by capture-meeting when the user ends a meeting
-  useEffect(() => {
+  // useFocusEffect (not useEffect) so it also runs when returning from the capture screen
+  useFocusEffect(useCallback(() => {
     AsyncStorage.getItem('@studypup/pending_meeting_transcript').then(async (raw) => {
       if (!raw) return;
       await AsyncStorage.removeItem('@studypup/pending_meeting_transcript');
@@ -311,7 +312,7 @@ export default function ProfessionalHomeScreen() {
         Alert.alert('Error', 'Could not generate notes from the meeting transcript.');
       }
     });
-  }, []);
+  }, []));
 
   const navigatedJobsRef = useRef<Set<string>>(new Set());
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -27,6 +27,7 @@ import Animated, {
 import RECORDING_PHRASES_JSON from '../recording-phrases.json';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isSampleNoteDismissed } from '@/lib/sample-note';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -254,11 +255,19 @@ export default function ViralProfessionalHomeScreen() {
   const [savedNotes, setSavedNotes] = useState<ReturnType<typeof getAllProNotes>>(getAllProNotes());
   const [folders, setFolders] = useState(getAllFolders());
   const [recordingJobs, setRecordingJobs] = useState<ReturnType<typeof getRecordingJobs>>(getRecordingJobs());
-  // Track jobs started this session so we can navigate to viral-transcribing when one completes.
+  // Track jobs started this session so we can open the note when one completes.
   const pendingJobIdsRef = useRef<Set<string>>(new Set());
   const [showProcessingOverlay, setShowProcessingOverlay] = useState(false);
   const [overlayAlmostDone, setOverlayAlmostDone] = useState(false);
   useRecordingJobResume();
+
+  // Built-in sample note: hidden once the user deletes it. null = not loaded yet.
+  const [sampleDismissed, setSampleDismissed] = useState<boolean | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      isSampleNoteDismissed().then(setSampleDismissed);
+    }, [])
+  );
 
   // Folder creation
   const [showCreateFolder, setShowCreateFolder] = useState(false);
@@ -285,7 +294,7 @@ export default function ViralProfessionalHomeScreen() {
 
   // Drive the overlay: flip to "Almost done…" when the job transitions to
   // `processing` (upload finished / on-device generating), then dismiss + navigate
-  // to viral-transcribing once the note lands.
+  // to the note once it lands.
   const navigatedJobsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const activeJobIds = new Set(recordingJobs.map((j) => j.id));
@@ -308,7 +317,7 @@ export default function ViralProfessionalHomeScreen() {
           pendingJobIdsRef.current.delete(id);
           setShowProcessingOverlay(false);
           setOverlayAlmostDone(false);
-          router.push({ pathname: '/viral-transcribing', params: { noteId: id } });
+          router.push({ pathname: '/viral-professional-note-detail', params: { generated: '1', noteId: id } });
           break;
         }
       }
@@ -661,6 +670,31 @@ export default function ViralProfessionalHomeScreen() {
     }
   };
 
+  // Pick up a transcript saved by capture-meeting when the user ends a meeting.
+  // useFocusEffect so it also runs when returning from the capture screen.
+  useFocusEffect(useCallback(() => {
+    AsyncStorage.getItem('@studypup/pending_meeting_transcript').then(async (raw) => {
+      if (!raw) return;
+      await AsyncStorage.removeItem('@studypup/pending_meeting_transcript');
+      let transcript = '';
+      let name = 'Meeting Notes';
+      try { ({ transcript, name } = JSON.parse(raw)); } catch {}
+      if (!transcript) return;
+      setOverlayAlmostDone(false);
+      setShowProcessingOverlay(true);
+      try {
+        const id = await generateNoteFromTranscript(transcript, { title: name });
+        setOverlayAlmostDone(false);
+        setShowProcessingOverlay(false);
+        router.push({ pathname: '/viral-professional-note-detail', params: { generated: '1', noteId: id } });
+      } catch (e: any) {
+        console.error('[viral-home] Meeting note generation failed:', e?.message);
+        setShowProcessingOverlay(false);
+        Alert.alert('Error', 'Could not generate notes from the meeting transcript.');
+      }
+    });
+  }, []));
+
   const handleCreateFolder = () => {
     const name = folderName.trim();
     if (!name) return;
@@ -743,7 +777,7 @@ export default function ViralProfessionalHomeScreen() {
     const activeFolder = activeFolderId ? folders.find((f) => f.id === activeFolderId) : null;
 
     const allNotes = [
-      ...(activeFolderId ? [] : SAMPLE_NOTES.map((n) => ({ ...n, generated: false, noteType: undefined as 'todo' | undefined }))),
+      ...(activeFolderId || sampleDismissed !== false ? [] : SAMPLE_NOTES.map((n) => ({ ...n, generated: false, noteType: undefined as 'todo' | undefined }))),
       ...folderFilter.map((n) => ({ id: n.id, title: n.title, subtitle: n.subtitle, unread: false, generated: true, createdAt: n.createdAt, noteType: n.noteType })),
     ];
 

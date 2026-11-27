@@ -124,6 +124,14 @@ export function logAppsFlyerEvent(eventName: string, eventValues?: Record<string
   );
 }
 
+/** Dev-only: fires fake trial/subscribe/purchase events through the real AppsFlyer path. */
+export function sendAppsFlyerTestEvents() {
+  const base = { af_currency: 'USD', af_content_id: 'test.appsflyer.fake_product' };
+  logAppsFlyerEvent('af_start_trial', base);
+  logAppsFlyerEvent('af_subscribe', { ...base, af_revenue: 0.99 });
+  logAppsFlyerEvent('af_purchase', { ...base, af_revenue: 0.99 });
+}
+
 // ── Shared init ───────────────────────────────────────────────────────────────
 
 const didInit = { current: false };

@@ -1583,7 +1583,7 @@ export const styles = StyleSheet.create({
   avatar: { width: 48, height: 48, borderRadius: 24 },
   headerLeft: { flexDirection: 'row', alignItems: 'center' },
   notarioHeaderIcon: { width: 38, height: 38, borderRadius: 10, marginRight: 8 },
-  notarioHeaderTitle: { fontFamily: 'FredokaOne_400Regular', fontSize: 26, color: '#000' },
+  notarioHeaderTitle: { fontFamily: 'FredokaOne_400Regular', fontSize: 26, color: '#000', paddingRight: 6 },
   streakBadge: { flexDirection: 'row', alignItems: 'center', marginLeft: 12 },
   streakIcon: { width: 24, height: 24 },
   streakNum: { fontFamily: 'Fredoka_400Regular', fontSize: 20, marginLeft: 4, marginTop: 4 },

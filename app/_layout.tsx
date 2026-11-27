@@ -123,7 +123,6 @@ export default function RootLayout() {
               'professional-note-detail',
               'viral-professional-home',
               'viral-professional-note-detail',
-              'viral-transcribing',
             ].map((name) => (
               <Stack.Screen key={name} name={name} options={{ animation: 'none' }} />
             ))}

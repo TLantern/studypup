@@ -96,6 +96,8 @@ export async function loginRevenueCat(userId: string): Promise<LogInResult | nul
 export async function logoutRevenueCat(): Promise<CustomerInfo | null> {
   if (!_Purchases) return null;
   try {
+    // logOut() rejects (code 22) when the current RC user is already anonymous
+    if (await _Purchases.isAnonymous()) return null;
     return await _Purchases.logOut();
   } catch (err) {
     console.error('[RevenueCat] logOut failed:', err);

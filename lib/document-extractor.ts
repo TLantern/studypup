@@ -9,85 +9,19 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import JSZip from 'jszip';
 import { extractTextFromImage } from './ocr';
-
-const OPENAI_API_KEY = process.env.EXPO_PUBLIC_OPENAI_API_KEY ?? '';
-const OPENAI_BASE = 'https://api.openai.com/v1';
+import { aiExtractFile } from './ai-proxy';
 
 // ─── PDF ─────────────────────────────────────────────────────────────────────
 
 export async function extractPDF(uri: string, name: string): Promise<string> {
-  if (!OPENAI_API_KEY) throw new Error('EXPO_PUBLIC_OPENAI_API_KEY not set');
-
-  let fileId: string | null = null;
   try {
-    fileId = await uploadToOpenAI(uri, name, 'application/pdf');
-    const text = await extractTextViaGPT(fileId);
+    const text = await aiExtractFile(uri, 'pdf');
     if (text.trim().length > 0) return text;
     throw new Error('Empty response from GPT');
   } catch (err: any) {
-    console.warn('[document-extractor] PDF GPT extraction failed, falling back to OCR:', err.message);
+    console.warn(`[document-extractor] PDF GPT extraction failed for ${name}, falling back to OCR:`, err.message);
     return extractTextFromImage(uri);
-  } finally {
-    if (fileId) deleteOpenAIFile(fileId).catch(() => {});
   }
-}
-
-async function uploadToOpenAI(uri: string, name: string, mimeType: string): Promise<string> {
-  const formData = new FormData();
-  formData.append('file', { uri, name, type: mimeType } as any);
-  formData.append('purpose', 'user_data');
-
-  const res = await fetch(`${OPENAI_BASE}/files`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${OPENAI_API_KEY}` },
-    body: formData,
-  });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`OpenAI file upload failed ${res.status}: ${body}`);
-  }
-
-  const json = await res.json();
-  return json.id as string;
-}
-
-async function extractTextViaGPT(fileId: string): Promise<string> {
-  const res = await fetch(`${OPENAI_BASE}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${OPENAI_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
-      max_tokens: 4096,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: 'Extract all text from this document. Return only the raw text content, preserving paragraph structure. No commentary.' },
-            { type: 'file', file: { file_id: fileId } },
-          ],
-        },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`GPT extraction failed ${res.status}: ${body}`);
-  }
-
-  const json = await res.json();
-  return (json.choices?.[0]?.message?.content ?? '').trim();
-}
-
-async function deleteOpenAIFile(fileId: string): Promise<void> {
-  await fetch(`${OPENAI_BASE}/files/${fileId}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${OPENAI_API_KEY}` },
-  });
 }
 
 // ─── DOCX ────────────────────────────────────────────────────────────────────

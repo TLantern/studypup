@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import { ref as storageRef, uploadBytesResumable } from 'firebase/storage';
 import { collection, deleteDoc, doc, onSnapshot } from 'firebase/firestore';
 import { callOpenAI } from './openai-service';
@@ -58,7 +59,7 @@ export async function generateNoteFromTranscript(
     `Analyze this meeting transcript and return a JSON object with this exact shape:
 {
   "title": "Meeting topic in 2-4 words",
-  "subtitle": "One sentence describing the meeting and its main outcome",
+  "subtitle": "A short tagline for the meeting, 5 words maximum",
   "overview": [
     { "bold": "Meeting Type", "text": "e.g. team standup, client call, strategy session, 1-on-1" },
     { "bold": "Core Objective", "text": "what the meeting was trying to accomplish" },
@@ -97,6 +98,23 @@ ${transcript.slice(0, 12000)}`
   return addProNote({ ...structured, transcript, ...extras }, noteId);
 }
 
+/**
+ * iOS assigns the app a new container ID when it's reinstalled, updated or
+ * restored, so an absolute `file://…/Application/<UUID>/Documents/…` path saved
+ * in a job goes stale while the file itself survives under the new container.
+ * Re-point stale paths at the current documentDirectory; throw a clear error if
+ * the file is genuinely gone (rather than a misleading "Network request failed").
+ */
+async function resolveAudioUri(uri: string): Promise<string> {
+  if ((await FileSystem.getInfoAsync(uri)).exists) return uri;
+  const name = uri.split('?')[0].split('/').pop();
+  if (FileSystem.documentDirectory && name) {
+    const rebased = `${FileSystem.documentDirectory}recordings/${name}`;
+    if ((await FileSystem.getInfoAsync(rebased)).exists) return rebased;
+  }
+  throw new Error('The recording file is missing from this device.');
+}
+
 // Guards against the same job being processed twice (e.g. both home screens
 // mounting and resuming at once).
 const _inFlight = new Set<string>();
@@ -110,6 +128,14 @@ export async function processRecordingJob(job: RecordingJob): Promise<void> {
   if (_inFlight.has(job.id)) return;
   _inFlight.add(job.id);
   try {
+    // A remote job already uploaded is just waiting on the server; no local file needed.
+    if (!(job.mode === 'remote' && job.status === 'processing')) {
+      const audioUri = await resolveAudioUri(job.audioUri);
+      if (audioUri !== job.audioUri) {
+        updateRecordingJob(job.id, { audioUri });
+        job = { ...job, audioUri };
+      }
+    }
     if (job.mode === 'remote') {
       await processRemoteJob(job);
     } else {

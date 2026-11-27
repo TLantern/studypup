@@ -29,6 +29,7 @@ export interface ProNote {
   topicSegments?: ProNoteTopicSegment[];
   keyTopics: ProNoteBullet[];
   actionItems: string[];
+  completedActionItems?: number[];
   finalReflection: string;
   sourceUrl?: string;
   audioUri?: string;

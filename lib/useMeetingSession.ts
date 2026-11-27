@@ -4,10 +4,25 @@ import { randomUUID } from 'expo-crypto';
 import { getFirebase } from './firebase';
 
 const CAPTURE_WS_URL = process.env.EXPO_PUBLIC_CAPTURE_MEETING_WS_URL ?? '';
+const CAPTURE_HTTP_URL = CAPTURE_WS_URL.replace(/^ws/, 'http').replace(/\/$/, '');
+
+async function callRecall(path: 'start' | 'stop', body: Record<string, string>) {
+  const token = await getFirebase().auth.currentUser?.getIdToken();
+  if (!token) throw new Error('Not signed in');
+  const r = await fetch(`${CAPTURE_HTTP_URL}/recall/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(json.error ?? `Request failed (${r.status})`);
+  return json;
+}
 
 export type TranscriptChunk = {
   id: string;
   speaker: string;
+  speakerName?: string;
   text: string;
   timestamp: number;
 };
@@ -78,6 +93,7 @@ export function useMeetingSession(userId: string) {
       const chunk: TranscriptChunk = {
         id: chunkId,
         speaker: String(data.speaker ?? '0'),
+        speakerName: data.speakerName ?? undefined,
         text: data.text ?? '',
         timestamp: data.timestamp ?? Date.now(),
       };
@@ -126,6 +142,7 @@ export function useMeetingSession(userId: string) {
             setChunks((prev) => [...prev, {
               id: msg.id,
               speaker: String(msg.speaker ?? '0'),
+              speakerName: msg.speakerName ?? undefined,
               text: msg.text ?? '',
               timestamp: msg.timestamp ?? Date.now(),
             }]);
@@ -181,8 +198,14 @@ export function useMeetingSession(userId: string) {
     seenIdsRef.current.clear();
   }, []);
 
+  const startBot = useCallback(async (meetingUrl: string) => {
+    if (!sessionId) throw new Error('No session');
+    await callRecall('start', { sessionId, meetingUrl });
+  }, [sessionId]);
+
   const endSession = useCallback(async () => {
     if (!sessionId) return;
+    try { await callRecall('stop', { sessionId }); } catch (e) { console.warn('[useMeetingSession] bot stop failed', e); }
     const { rtdb } = getFirebase();
     const metaRef = ref(rtdb, `meetings/${sessionId}/status`);
     await set(metaRef, 'ended');
@@ -201,6 +224,7 @@ export function useMeetingSession(userId: string) {
     error,
     createSession,
     startListening,
+    startBot,
     stopListening,
     endSession,
   };
@@ -211,17 +235,19 @@ export function assembleTranscript(chunks: TranscriptChunk[]): string {
   const sorted = [...chunks].sort((a, b) => a.timestamp - b.timestamp);
   const lines: string[] = [];
   let currentSpeaker = '';
+  let currentLabel = '';
   let currentText = '';
 
   for (const chunk of sorted) {
     if (chunk.speaker !== currentSpeaker) {
-      if (currentText) lines.push(`Speaker ${currentSpeaker}: ${currentText.trim()}`);
+      if (currentText) lines.push(`${currentLabel}: ${currentText.trim()}`);
       currentSpeaker = chunk.speaker;
+      currentLabel = chunk.speakerName || `Speaker ${chunk.speaker}`;
       currentText = chunk.text + ' ';
     } else {
       currentText += chunk.text + ' ';
     }
   }
-  if (currentText) lines.push(`Speaker ${currentSpeaker}: ${currentText.trim()}`);
+  if (currentText) lines.push(`${currentLabel}: ${currentText.trim()}`);
   return lines.join('\n\n');
 }

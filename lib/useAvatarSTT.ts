@@ -1,8 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Audio } from 'expo-av';
 import * as FileSystem from 'expo-file-system/legacy';
-
-const OPENAI_API_KEY = process.env.EXPO_PUBLIC_OPENAI_API_KEY ?? '';
+import { aiTranscribeFile } from './ai-proxy';
 
 const SPEECH_DB = -15;       // dB level to count as speech
 const SILENCE_MS = 1400;     // ms of quiet before cutting the clip
@@ -20,19 +19,9 @@ async function transcribeAudio(uri: string): Promise<string> {
     if (!info.exists) return '';
     if ('size' in info && typeof info.size === 'number' && info.size < MIN_FILE_BYTES) return '';
 
-    const form = new FormData();
-    form.append('file', { uri, type: 'audio/m4a', name: 'audio.m4a' } as any);
-    form.append('model', 'gpt-4o-transcribe');
-    // Prompt guides Whisper to expect a student question, not tutor content
-    form.append('prompt', 'Student asking a question to their tutor:');
-
-    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${OPENAI_API_KEY}` },
-      body: form,
-    });
-    if (!res.ok) return '';
-    return ((await res.json()).text ?? '').trim();
+    // Prompt guides the model to expect a student question, not tutor content
+    const text = await aiTranscribeFile(uri, { prompt: 'Student asking a question to their tutor:' });
+    return text.trim();
   } catch {
     return '';
   }

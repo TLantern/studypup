@@ -117,7 +117,7 @@ export default function ProfessionalNoteDetailScreen() {
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [studying, setStudying] = useState(false);
   const [studyMaterialTitle, setStudyMaterialTitle] = useState<string | null>(null);
-  const [, forceTick] = useState(0);
+  const [noteTick, forceTick] = useState(0);
   const [sound, setSound] = useState<Audio.Sound | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackProgress, setPlaybackProgress] = useState(0);
@@ -161,7 +161,7 @@ export default function ProfessionalNoteDetailScreen() {
     const cur = getCurrentProNote();
     return cur ? ({ ...cur, id: 'current' } as StoredProNote) : null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.generated, params.noteId, forceTick]);
+  }, [params.generated, params.noteId, noteTick]);
 
   const title = note?.title ?? params.title ?? 'Welcome to the App!';
   const subtitle = note?.subtitle ?? params.subtitle ?? 'Discover all features today';
@@ -327,7 +327,7 @@ export default function ProfessionalNoteDetailScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.title} numberOfLines={2}>{title}</Text>
-        <Text style={styles.titleSecond} numberOfLines={3}>{subtitle}</Text>
+        <Text style={styles.titleSecond} numberOfLines={1}>{subtitle}</Text>
 
         <View style={styles.metaRow}>
           <Pressable
@@ -481,14 +481,29 @@ export default function ProfessionalNoteDetailScreen() {
               const hasAssignee = colonIdx > 0 && colonIdx < 30;
               const assignee = hasAssignee ? item.slice(0, colonIdx).trim() : null;
               const task = hasAssignee ? item.slice(colonIdx + 1).trim() : item;
+              const isDone = (note.completedActionItems ?? []).includes(i);
               return (
-                <View key={i} style={styles.actionItemRow}>
-                  <View style={styles.actionItemCheck} />
+                <Pressable
+                  key={i}
+                  style={styles.actionItemRow}
+                  onPress={() => {
+                    hapticSelect();
+                    const done = note.completedActionItems ?? [];
+                    updateProNote(note.id, {
+                      completedActionItems: done.includes(i) ? done.filter((n) => n !== i) : [...done, i],
+                    });
+                  }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isDone }}
+                >
+                  <View style={[styles.actionItemCheck, isDone && styles.actionItemCheckDone]}>
+                    {isDone ? <Ionicons name="checkmark" size={scaleSize(14)} color="#fff" /> : null}
+                  </View>
                   <View style={styles.actionItemBody}>
                     {assignee ? <Text style={styles.actionItemAssignee}>{assignee}</Text> : null}
-                    <Text style={styles.actionItemTask}>{task}</Text>
+                    <Text style={[styles.actionItemTask, isDone && styles.actionItemTaskDone]}>{task}</Text>
                   </View>
-                </View>
+                </Pressable>
               );
             })}
 
@@ -957,6 +972,15 @@ const styles = StyleSheet.create({
     borderColor: DEEP_BLACK,
     marginTop: scaleSize(2),
     flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionItemCheckDone: {
+    backgroundColor: DEEP_BLACK,
+  },
+  actionItemTaskDone: {
+    textDecorationLine: 'line-through',
+    opacity: 0.45,
   },
   actionItemBody: {
     flex: 1,

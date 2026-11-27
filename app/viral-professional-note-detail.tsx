@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as StoreReview from 'expo-store-review';
 import { hapticSelect } from '@/lib/haptics';
+import { dismissSampleNote } from '@/lib/sample-note';
 import { scaleFont, scaleSize } from '@/lib/responsive';
 import {
   createFolder,
@@ -116,7 +117,7 @@ export default function ViralProfessionalNoteDetailScreen() {
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [studying, setStudying] = useState(false);
   const [studyMaterialTitle, setStudyMaterialTitle] = useState<string | null>(null);
-  const [, forceTick] = useState(0);
+  const [noteTick, forceTick] = useState(0);
   const [sound, setSound] = useState<Audio.Sound | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackProgress, setPlaybackProgress] = useState(0);
@@ -156,7 +157,7 @@ export default function ViralProfessionalNoteDetailScreen() {
     const cur = getCurrentProNote();
     return cur ? ({ ...cur, id: 'current' } as StoredProNote) : null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.generated, params.noteId, forceTick]);
+  }, [params.generated, params.noteId, noteTick]);
 
   const title = note?.title ?? params.title ?? 'Welcome to the App!';
   const subtitle = note?.subtitle ?? params.subtitle ?? 'Discover all features today';
@@ -230,7 +231,20 @@ export default function ViralProfessionalNoteDetailScreen() {
   };
 
   const handleDeleteNote = () => {
-    if (!note) return;
+    if (!note) {
+      // Built-in sample note: nothing is stored, so just hide it from the home list.
+      Alert.alert('Delete note', 'This cannot be undone.', [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            dismissSampleNote().finally(() => router.back());
+          },
+        },
+      ]);
+      return;
+    }
     Alert.alert('Delete note', 'This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -287,17 +301,13 @@ export default function ViralProfessionalNoteDetailScreen() {
           <Ionicons name="close" size={26} color={DEEP_BLACK} />
         </Pressable>
         <Text style={styles.headerStar}>⭐</Text>
-        {note ? (
-          <Pressable
-            hitSlop={12}
-            style={styles.headerMenu}
-            onPress={() => { hapticSelect(); handleDeleteNote(); }}
-          >
-            <Ionicons name="trash-outline" size={20} color={DEEP_BLACK} />
-          </Pressable>
-        ) : (
-          <View style={styles.headerMenu} />
-        )}
+        <Pressable
+          hitSlop={12}
+          style={styles.headerMenu}
+          onPress={() => { hapticSelect(); handleDeleteNote(); }}
+        >
+          <Ionicons name="trash-outline" size={20} color={DEEP_BLACK} />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -305,8 +315,8 @@ export default function ViralProfessionalNoteDetailScreen() {
         contentContainerStyle={{ paddingBottom: scaleSize(120), paddingHorizontal: scaleSize(20) }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.titleSecond}>{subtitle}</Text>
+        <Text style={styles.title} numberOfLines={2}>{title}</Text>
+        <Text style={styles.titleSecond} numberOfLines={1}>{subtitle}</Text>
 
         <View style={styles.metaRow}>
           <Pressable
@@ -459,14 +469,29 @@ export default function ViralProfessionalNoteDetailScreen() {
               const hasAssignee = colonIdx > 0 && colonIdx < 30;
               const assignee = hasAssignee ? item.slice(0, colonIdx).trim() : null;
               const task = hasAssignee ? item.slice(colonIdx + 1).trim() : item;
+              const isDone = (note.completedActionItems ?? []).includes(i);
               return (
-                <View key={i} style={styles.actionItemRow}>
-                  <View style={styles.actionItemCheck} />
+                <Pressable
+                  key={i}
+                  style={styles.actionItemRow}
+                  onPress={() => {
+                    hapticSelect();
+                    const done = note.completedActionItems ?? [];
+                    updateProNote(note.id, {
+                      completedActionItems: done.includes(i) ? done.filter((n) => n !== i) : [...done, i],
+                    });
+                  }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isDone }}
+                >
+                  <View style={[styles.actionItemCheck, isDone && styles.actionItemCheckDone]}>
+                    {isDone ? <Ionicons name="checkmark" size={scaleSize(14)} color="#fff" /> : null}
+                  </View>
                   <View style={styles.actionItemBody}>
                     {assignee ? <Text style={styles.actionItemAssignee}>{assignee}</Text> : null}
-                    <Text style={styles.actionItemTask}>{task}</Text>
+                    <Text style={[styles.actionItemTask, isDone && styles.actionItemTaskDone]}>{task}</Text>
                   </View>
-                </View>
+                </Pressable>
               );
             })}
 
@@ -479,14 +504,14 @@ export default function ViralProfessionalNoteDetailScreen() {
           </>
         ) : (
           <>
-            <Text style={styles.h1}>Notee App Deep Dive</Text>
+            <Text style={styles.h1}>Notario App Deep Dive</Text>
             <Text style={styles.h2}>Overview</Text>
 
             <View style={styles.bullet}>
               <Text style={styles.bulletDot}>•</Text>
               <Text style={styles.bulletText}>
                 <Text style={styles.bold}>Main Focus: </Text>
-                Exploration of the Notee App, an AI-powered tool designed to streamline the
+                Exploration of the Notario App, an AI-powered tool designed to streamline the
                 extraction of useful information from audio and video recordings, primarily for
                 learning and work productivity.
               </Text>
@@ -497,7 +522,7 @@ export default function ViralProfessionalNoteDetailScreen() {
               <Text style={styles.bulletText}>
                 <Text style={styles.bold}>Core Problem Addressed: </Text>
                 Manual note-taking and summarization from recordings is time-consuming and tedious;
-                Notee aims to automate and simplify this process.
+                Notario aims to automate and simplify this process.
               </Text>
             </View>
 
@@ -523,7 +548,7 @@ export default function ViralProfessionalNoteDetailScreen() {
             <View style={styles.bullet}>
               <Text style={styles.bulletDot}>•</Text>
               <Text style={styles.bulletText}>
-                Evaluate Notee App with sample recordings to assess quality and usefulness of
+                Evaluate Notario App with sample recordings to assess quality and usefulness of
                 summaries and study aids.
               </Text>
             </View>
@@ -546,7 +571,7 @@ export default function ViralProfessionalNoteDetailScreen() {
             <Text style={styles.bodyText}>
               <Text style={styles.bold}>Final Reflection: </Text>
               Consider the amount of time currently spent on manual note extraction each week.
-              Could a tool like Notee reclaim that time and reduce mental fatigue? As AI note-taking
+              Could a tool like Notario reclaim that time and reduce mental fatigue? As AI note-taking
               tools become more prevalent, weighing their value in your own processes is
               increasingly relevant.
             </Text>
@@ -737,10 +762,11 @@ const styles = StyleSheet.create({
   },
   titleSecond: {
     fontFamily: SF_PRO,
-    fontSize: scaleFont(22),
-    fontWeight: '700',
-    color: DEEP_BLACK,
-    letterSpacing: -0.4,
+    fontSize: scaleFont(15),
+    fontWeight: '400',
+    color: '#555',
+    letterSpacing: -0.2,
+    marginTop: scaleSize(4),
     marginBottom: scaleSize(12),
     textAlign: 'center',
   },
@@ -934,6 +960,15 @@ const styles = StyleSheet.create({
     borderColor: DEEP_BLACK,
     marginTop: scaleSize(2),
     flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionItemCheckDone: {
+    backgroundColor: DEEP_BLACK,
+  },
+  actionItemTaskDone: {
+    textDecorationLine: 'line-through',
+    opacity: 0.45,
   },
   actionItemBody: {
     flex: 1,

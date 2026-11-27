@@ -2,13 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Alert,
   AppState,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,7 +29,37 @@ import {
   useMeetingSession,
   assembleTranscript,
   SPEAKER_COLORS,
+  type TranscriptChunk,
 } from '@/lib/useMeetingSession';
+
+function ChunkRow({ chunk }: { chunk: TranscriptChunk }) {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(anim, { toValue: 1, duration: 220, useNativeDriver: true }).start();
+  }, []);
+  const color = SPEAKER_COLORS[parseInt(chunk.speaker, 10) % SPEAKER_COLORS.length];
+  return (
+    <Animated.View
+      style={[
+        styles.chunkRow,
+        {
+          opacity: anim,
+          transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
+        },
+      ]}
+    >
+      <View style={[styles.speakerDot, { backgroundColor: color }]} />
+      <View style={styles.chunkTextWrap}>
+        <Text style={[styles.speakerLabel, { color }]}>
+          {chunk.speakerName || `Speaker ${parseInt(chunk.speaker, 10) + 1}`}
+        </Text>
+        <Text style={styles.chunkText}>{chunk.text}</Text>
+      </View>
+    </Animated.View>
+  );
+}
+
+const MEET_PREFIX = 'https://meet.google.com/';
 
 export default function CaptureMeetingScreen() {
   const insets = useSafeAreaInsets();
@@ -41,11 +72,34 @@ export default function CaptureMeetingScreen() {
     chunks,
     createSession,
     startListening,
+    startBot,
     endSession,
   } = useMeetingSession(user?.uid ?? 'anonymous');
 
   const [isCreating, setIsCreating] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
+  const [meetingUrl, setMeetingUrl] = useState('');
+  const [isJoining, setIsJoining] = useState(false);
+  const [botSent, setBotSent] = useState(false);
+
+  const handleSendBot = async () => {
+    const raw = meetingUrl.trim();
+    // Full links (Zoom/Teams/Meet) are used as-is; otherwise treat input as a Meet code
+    const url = /^https?:\/\//i.test(raw) ? raw : `${MEET_PREFIX}${raw}`;
+    if (!/^https:\/\//i.test(url) || url === MEET_PREFIX) {
+      Alert.alert('Invalid code', 'Enter the Google Meet code (e.g. abc-defg-hij) or paste a full meeting link.');
+      return;
+    }
+    setIsJoining(true);
+    try {
+      await startBot(url);
+      setBotSent(true);
+    } catch (e: any) {
+      Alert.alert('Could not send bot', e?.message ?? 'Please try again.');
+    } finally {
+      setIsJoining(false);
+    }
+  };
 
   // ── AppState monitoring — detect backgrounding which kills WS/Firebase ──────
   useEffect(() => {
@@ -117,7 +171,7 @@ export default function CaptureMeetingScreen() {
         transcript,
         name: `Meeting — ${dateStr}`,
       }));
-      router.replace('/professional-home');
+      router.replace(process.env.EXPO_PUBLIC_VIRAL_MODE === 'true' ? '/viral-professional-home' : '/professional-home');
     } catch (e: any) {
       console.error('[capture-meeting] ❌ End meeting failed:', e?.message);
       Alert.alert('Error', 'Could not save transcript. Please try again.');
@@ -125,19 +179,10 @@ export default function CaptureMeetingScreen() {
     }
   };
 
-  const handleShareCode = async () => {
-    if (!sessionId) return;
-    const displayCode = sessionId.slice(0, 8).toUpperCase();
-    await Share.share({
-      message: `Notario meeting session code: ${displayCode}\n\nOpen the Notario Chrome extension on your Google Meet tab and enter this code.`,
-    });
-  };
-
-  const displayCode = sessionId ? sessionId.slice(0, 8).toUpperCase() : '--------';
 
   const statusLabel: Record<string, string> = {
     idle: 'Initializing…',
-    waiting: 'Waiting for Chrome extension',
+    waiting: botSent ? 'Bot joining meeting…' : 'Waiting for meeting link',
     active: 'Recording',
     ended: 'Ended',
     error: 'Error',
@@ -161,15 +206,38 @@ export default function CaptureMeetingScreen() {
       ) : (
         <>
           <View style={styles.codeCard}>
-            <Text style={styles.codeLabel}>Session Code</Text>
-            <Text style={styles.codeValue}>{displayCode}</Text>
+            <Text style={styles.codeLabel}>Meeting Link</Text>
+            <View style={[styles.linkRow, botSent && { opacity: 0.6 }]}>
+              {!/^https?:\/\//i.test(meetingUrl.trim()) && (
+                <Text style={styles.linkPrefix}>meet.google.com/</Text>
+              )}
+              <TextInput
+                style={styles.linkInput}
+                value={meetingUrl}
+                onChangeText={setMeetingUrl}
+                placeholder="abc-defg-hij"
+                placeholderTextColor={SUBTITLE_GRAY}
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!botSent}
+              />
+            </View>
             <Text style={styles.codeHint}>
-              Open the Notario extension on your Google Meet tab and enter this code.
+              {botSent
+                ? 'Notario Notetaker is joining. Admit it from the meeting waiting room if prompted.'
+                : 'A notetaker bot will join your Zoom, Meet, or Teams call and transcribe it.'}
             </Text>
-            <Pressable style={styles.shareBtn} onPress={handleShareCode}>
-              <Ionicons name="share-outline" size={18} color={ACCENT_BLUE} />
-              <Text style={styles.shareBtnText}>Share Code</Text>
-            </Pressable>
+            {!botSent && (
+              <Pressable
+                style={[styles.joinBtn, (isJoining || !sessionId) && styles.endBtnDisabled]}
+                onPress={handleSendBot}
+                disabled={isJoining || !sessionId}
+              >
+                {isJoining
+                  ? <ActivityIndicator color="#fff" />
+                  : <Text style={styles.endBtnText}>Send Bot to Meeting</Text>}
+              </Pressable>
+            )}
           </View>
 
           <View style={[styles.statusPill, status === 'active' && styles.statusPillActive]}>
@@ -179,10 +247,7 @@ export default function CaptureMeetingScreen() {
             </Text>
           </View>
 
-          {chunks.length > 0 && (
-            <Text style={styles.connectedLabel}>Connected</Text>
-          )}
-          <View style={[styles.transcriptBorder, chunks.length > 0 && styles.transcriptBorderActive]}>
+          <View style={styles.transcriptBorder}>
           <ScrollView
             ref={scrollRef}
             style={styles.transcriptScroll}
@@ -191,24 +256,10 @@ export default function CaptureMeetingScreen() {
           >
             {chunks.length === 0 && status === 'waiting' && (
               <Text style={styles.emptyTranscript}>
-                Transcript will appear here once the extension starts capturing audio.
+                Transcript will appear here once the bot is in the meeting and people start talking.
               </Text>
             )}
-            {chunks.map((chunk) => {
-              const speakerIndex = parseInt(chunk.speaker, 10) % SPEAKER_COLORS.length;
-              const color = SPEAKER_COLORS[speakerIndex];
-              return (
-                <View key={chunk.id} style={styles.chunkRow}>
-                  <View style={[styles.speakerDot, { backgroundColor: color }]} />
-                  <View style={styles.chunkTextWrap}>
-                    <Text style={[styles.speakerLabel, { color }]}>
-                      Speaker {parseInt(chunk.speaker, 10) + 1}
-                    </Text>
-                    <Text style={styles.chunkText}>{chunk.text}</Text>
-                  </View>
-                </View>
-              );
-            })}
+            {chunks.map((chunk) => <ChunkRow key={chunk.id} chunk={chunk} />)}
           </ScrollView>
           </View>
 
@@ -249,8 +300,8 @@ const styles = StyleSheet.create({
     margin: 20, padding: 20,
     backgroundColor: '#fff',
     borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: ACCENT_BLUE,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.08)',
     alignItems: 'center',
     gap: 8,
   },
@@ -266,8 +317,20 @@ const styles = StyleSheet.create({
     fontFamily: SF_PRO, fontSize: 14, color: SUBTITLE_GRAY,
     textAlign: 'center', lineHeight: 20,
   },
-  shareBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 },
-  shareBtnText: { fontFamily: SF_PRO, fontSize: 15, color: ACCENT_BLUE },
+  linkRow: {
+    alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center',
+    borderWidth: 1, borderColor: 'rgba(0,0,0,0.15)', borderRadius: 12,
+    paddingHorizontal: 12,
+  },
+  linkPrefix: { fontFamily: SF_PRO, fontSize: 15, color: SUBTITLE_GRAY },
+  linkInput: {
+    flex: 1, fontFamily: SF_PRO, fontSize: 15, color: DEEP_BLACK,
+    paddingVertical: 12,
+  },
+  joinBtn: {
+    alignSelf: 'stretch', backgroundColor: DEEP_BLACK, borderRadius: 14,
+    paddingVertical: 14, alignItems: 'center', justifyContent: 'center', minHeight: 48,
+  },
   statusPill: {
     flexDirection: 'row', alignItems: 'center',
     alignSelf: 'center', gap: 8,
@@ -278,17 +341,10 @@ const styles = StyleSheet.create({
   recordDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' },
   statusText: { fontFamily: SF_PRO, fontSize: 13, color: SUBTITLE_GRAY },
   statusTextActive: { color: '#EF4444', fontWeight: '600' },
-  connectedLabel: {
-    fontFamily: SF_PRO, fontSize: 12, fontWeight: '600',
-    color: '#22C55E', textTransform: 'uppercase', letterSpacing: 1,
-    alignSelf: 'flex-start', marginHorizontal: 20, marginBottom: 4,
-  },
   transcriptBorder: {
     flex: 1, marginHorizontal: 20, borderRadius: 16,
-    borderWidth: 1.5, borderColor: 'transparent',
     overflow: 'hidden',
   },
-  transcriptBorderActive: { borderColor: '#22C55E' },
   transcriptScroll: { flex: 1, paddingHorizontal: 12 },
   transcriptContent: { paddingBottom: 24, gap: 12 },
   emptyTranscript: {
