@@ -28,7 +28,7 @@ import Animated, {
 import RECORDING_PHRASES_JSON from '../recording-phrases.json';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { isSampleNoteDismissed } from '@/lib/sample-note';
+import { dismissSampleNote, isSampleNoteDismissed } from '@/lib/sample-note';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -269,6 +269,14 @@ export default function ViralProfessionalHomeScreen() {
       isSampleNoteDismissed().then(setSampleDismissed);
     }, [])
   );
+
+  // The welcome card goes away for good once the user has made their first note.
+  useEffect(() => {
+    if (savedNotes.length > 0 && sampleDismissed === false) {
+      setSampleDismissed(true);
+      dismissSampleNote();
+    }
+  }, [savedNotes.length, sampleDismissed]);
 
   // Folder creation
   const [showCreateFolder, setShowCreateFolder] = useState(false);

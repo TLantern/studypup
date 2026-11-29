@@ -26,6 +26,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import RECORDING_PHRASES_JSON from '../recording-phrases.json';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { dismissSampleNote, isSampleNoteDismissed } from '@/lib/sample-note';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Audio } from 'expo-av';
 import * as DocumentPicker from 'expo-document-picker';
@@ -267,6 +268,20 @@ export default function ProfessionalHomeScreen() {
   const [showProcessingOverlay, setShowProcessingOverlay] = useState(false);
   const [overlayAlmostDone, setOverlayAlmostDone] = useState(false);
   useRecordingJobResume();
+
+  // Built-in sample note: hidden for good once the user makes their first note. null = not loaded yet.
+  const [sampleDismissed, setSampleDismissed] = useState<boolean | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      isSampleNoteDismissed().then(setSampleDismissed);
+    }, [])
+  );
+  useEffect(() => {
+    if (savedNotes.length > 0 && sampleDismissed === false) {
+      setSampleDismissed(true);
+      dismissSampleNote();
+    }
+  }, [savedNotes.length, sampleDismissed]);
 
   // Folder creation
   const [showCreateFolder, setShowCreateFolder] = useState(false);
@@ -776,7 +791,7 @@ export default function ProfessionalHomeScreen() {
     const activeFolder = activeFolderId ? folders.find((f) => f.id === activeFolderId) : null;
 
     const allNotes = [
-      ...(activeFolderId ? [] : SAMPLE_NOTES.map((n) => ({ ...n, generated: false, noteType: undefined as 'todo' | undefined }))),
+      ...(activeFolderId || sampleDismissed !== false ? [] : SAMPLE_NOTES.map((n) => ({ ...n, generated: false, noteType: undefined as 'todo' | undefined }))),
       ...folderFilter.map((n) => ({ id: n.id, title: n.title, subtitle: n.subtitle, unread: false, generated: true, createdAt: n.createdAt, noteType: n.noteType })),
     ];
 
