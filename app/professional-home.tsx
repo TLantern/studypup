@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import NoteIcon from '@/components/NoteIcon';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -197,12 +198,12 @@ const FILTERS: { id: FilterTab; label: string }[] = [
 ];
 
 const NEW_NOTE_OPTIONS = [
-  { id: 'record',          label: 'Record Audio',     emoji: '🎙️', bg: '#FBD3D8' },
-  { id: 'sales-call',      label: 'Sales Call',       emoji: '📞', bg: '#D8EDD4' },
-  { id: 'capture-meeting', label: 'Capture Meeting',  emoji: '🖥️', bg: '#E5E0FB' },
-  { id: 'todo',            label: 'To-do List',        emoji: '📝', bg: '#D8F3DC' },
-  { id: 'youtube',         label: 'YouTube Video',     emoji: '▶️', bg: '#FBE0B5' },
-  { id: 'voice',           label: 'Upload voice memo', emoji: '🎵', bg: '#BBD4FB' },
+  { id: 'record',         label: 'Record Audio',         emoji: '🎙️', bg: '#FBD3D8' },
+  { id: 'sales-call',     label: 'Start Sales Call',     emoji: '📞', bg: '#D8EDD4' },
+  { id: 'capture-meeting', label: 'Capture Meeting',      emoji: '🖥️', bg: '#E5E0FB' },
+  { id: 'todo',           label: 'Create To-do List',    emoji: '📝', bg: '#D8F3DC' },
+  { id: 'youtube',        label: 'Import YouTube Video',  emoji: '▶️', bg: '#FBE0B5' },
+  { id: 'voice',          label: 'Upload Audio',         emoji: '🎵', bg: '#BBD4FB' },
 ] as const;
 
 const TODO_STORAGE_KEY = '@studypup/todo-list';
@@ -723,7 +724,7 @@ export default function ProfessionalHomeScreen() {
       if (folders.length === 0) {
         return (
           <View style={styles.emptyWrap}>
-            <Text style={styles.folderEmoji}>📁</Text>
+            <NoteIcon emoji="📁" size={scaleFont(56)} />
             <Text style={styles.emptyTitle}>Create Your First Folder</Text>
             <Text style={styles.emptySubtitle}>
               Organize notes into folders{'\n'}for easy access
@@ -755,7 +756,7 @@ export default function ProfessionalHomeScreen() {
                 onPress={() => { hapticSelect(); setFilter('all'); setActiveFolderId(f.id); }}
               >
                 <View style={styles.noteIconWrap}>
-                  <Text style={{ fontSize: scaleFont(20) }}>📁</Text>
+                  <NoteIcon emoji="📁" size={scaleFont(20)} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.noteTitle}>{f.name}</Text>
@@ -882,7 +883,7 @@ export default function ProfessionalHomeScreen() {
             }}
           >
             <View style={styles.noteIconWrap}>
-              <Text style={{ fontSize: scaleFont(20) }}>{note.generated ? getContentEmoji(note.title, note.subtitle) : '⭐'}</Text>
+              <NoteIcon emoji={note.generated ? getContentEmoji(note.title, note.subtitle) : '⭐'} size={scaleFont(20)} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.noteTitle}>{note.title}</Text>
@@ -975,8 +976,8 @@ export default function ProfessionalHomeScreen() {
                 style={({ pressed }) => [styles.sheetOption, pressed && { opacity: 0.85 }]}
                 onPress={() => handleNewNoteOption(opt.id)}
               >
-                <View style={[styles.sheetIconCircle, { backgroundColor: opt.bg }]}>
-                  <Text style={{ fontSize: scaleFont(18) }}>{opt.emoji}</Text>
+                <View style={styles.noteIconWrap}>
+                  <NoteIcon emoji={opt.emoji} size={scaleFont(18)} />
                 </View>
                 <Text style={styles.sheetOptionText}>{opt.label}</Text>
               </Pressable>
@@ -1199,7 +1200,7 @@ export default function ProfessionalHomeScreen() {
                   onPress={() => handleAssignToFolder(f.id)}
                 >
                   <View style={[styles.sheetIconCircle, { backgroundColor: '#FBE7B0' }]}>
-                    <Text style={{ fontSize: scaleFont(18) }}>📁</Text>
+                    <NoteIcon emoji="📁" size={scaleFont(18)} />
                   </View>
                   <Text style={styles.sheetOptionText}>{f.name}</Text>
                 </Pressable>
@@ -1409,7 +1410,7 @@ const styles = StyleSheet.create({
     width: scaleSize(40),
     height: scaleSize(40),
     borderRadius: scaleSize(10),
-    backgroundColor: '#F2F2F4',
+    backgroundColor: '#F8F8FA',
     alignItems: 'center',
     justifyContent: 'center',
   },

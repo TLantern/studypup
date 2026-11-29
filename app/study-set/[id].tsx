@@ -4,6 +4,7 @@ import { getKnowledgeGraph } from '@/lib/knowledge-graph-storage';
 import { ChatModal } from '@/components/ChatModal';
 import { VoiceChatModal } from '@/components/VoiceChatModal';
 import { Ionicons } from '@expo/vector-icons';
+import NoteIcon from '../../components/NoteIcon';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -112,7 +113,7 @@ export default function StudySetScreen() {
           <Ionicons name="chevron-back" size={28} color="#333" />
         </Pressable>
         <View style={styles.headerCenter}>
-          <Text style={styles.headerEmoji}>{emoji}</Text>
+          <NoteIcon emoji={emoji} size={28} />
         </View>
         <Pressable style={styles.shareBtn} onPress={handleShare}>
           <Ionicons name="share-social-outline" size={16} color="#333" />

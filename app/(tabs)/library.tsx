@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import NoteIcon from '../../components/NoteIcon';
 import type { StudyMaterialSet } from '@/lib/knowledge-graph';
 import { listAllMaterials } from '@/lib/study-materials-storage';
 import { noteFromStudyMaterialSet, getMasteryColor } from '@/lib/notes';
@@ -119,7 +120,7 @@ export default function LibraryScreen() {
             return (
               <Pressable style={styles.noteCard} onPress={() => router.push(`/study-set/${note.id}`)}>
                 <View style={styles.noteEmojiContainer}>
-                  <Text style={styles.noteEmoji}>{note.emoji}</Text>
+                  <NoteIcon emoji={note.emoji} size={28} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.noteName} numberOfLines={1}>{note.name}</Text>
@@ -146,7 +147,7 @@ export default function LibraryScreen() {
                   const note = noteFromStudyMaterialSet(item);
                   return (
                     <Pressable style={styles.pickRow} onPress={() => handleAddToFolder(item.id)}>
-                      <Text style={styles.pickEmoji}>{note.emoji}</Text>
+                      <NoteIcon emoji={note.emoji} size={22} />
                       <Text style={styles.pickName} numberOfLines={1}>{note.name}</Text>
                       <Ionicons name="add-circle-outline" size={22} color={ACCENT_BLUE} />
                     </Pressable>
@@ -270,7 +271,7 @@ const styles = StyleSheet.create({
     padding: 14, marginBottom: 12, borderWidth: 1, borderColor: HAIRLINE,
   },
   noteEmojiContainer: {
-    width: 56, height: 56, borderRadius: 16, backgroundColor: '#F5F5F5',
+    width: 56, height: 56, borderRadius: 16, backgroundColor: '#F9F9FA',
     alignItems: 'center', justifyContent: 'center', marginRight: 14,
   },
   noteEmoji: { fontSize: 28 },

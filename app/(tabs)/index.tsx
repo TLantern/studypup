@@ -26,6 +26,7 @@ import { Note, getMasteryColor, noteFromStudyMaterialSet } from '@/lib/notes';
 import { listAllMaterials, deleteAllLocalMaterials } from '@/lib/study-materials-storage';
 import { deleteAllLocalKnowledgeGraphs } from '@/lib/knowledge-graph-storage';
 import { Ionicons } from '@expo/vector-icons';
+import NoteIcon from '../../components/NoteIcon';
 import { getStreak, recordMasteryAchieved, getExtraStudyDays } from '@/lib/streak';
 import { getOnboarding } from '@/lib/onboarding-storage';
 import { useAuth } from '@/lib/auth-store';
@@ -835,7 +836,7 @@ export default function HomeScreen() {
               >
                 <View style={[styles.noteCardInner, isTablet && { padding: 28 }]}>
                   <View style={[styles.noteEmojiContainer, isTablet && { width: 100, height: 100, borderRadius: 24, marginRight: 24 }]}>
-                    <Text style={[styles.noteEmoji, isTablet && { fontSize: 52 }]}>{note.emoji}</Text>
+                    <NoteIcon emoji={note.emoji} size={isTablet ? 52 : 32} />
                   </View>
                   <View style={styles.noteDetails}>
                     <Text style={[styles.noteName, isTablet && { fontSize: 26, marginBottom: 8 }]}>{note.name}</Text>
@@ -1676,7 +1677,7 @@ export const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 16,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: '#F9F9FA',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,

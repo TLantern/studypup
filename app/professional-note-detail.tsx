@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import NoteIcon from '@/components/NoteIcon';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -419,7 +420,7 @@ export default function ProfessionalNoteDetailScreen() {
                 {isStudy && studying ? (
                   <ActivityIndicator size="small" color={DEEP_BLACK} />
                 ) : (
-                  <Text style={styles.actionEmoji}>{a.emoji}</Text>
+                  <NoteIcon emoji={a.emoji} size={scaleFont(22)} />
                 )}
                 <Text style={styles.actionLabel}>{isStudy && studying ? 'Loading…' : a.label}</Text>
               </Pressable>
